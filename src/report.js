@@ -1,4 +1,4 @@
-const { overdue, todayLocal } = require('./filters');
+const { overdue, dueToday, todayLocal } = require('./filters');
 const { team } = require('./team');
 // Gom việc quá hạn theo từng người trong nhóm.
 function groupByOwner(tasks, now) {
@@ -19,10 +19,12 @@ function upcoming(tasks, now, days) {
   return tasks.filter(t => !t.done && t.due >= day(1) && t.due <= day(days));
 }
 const dm = s => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
+const line = t => `- ${t.title} · ${t.owner ?? 'Chưa giao'} · ${dm(t.due)}`;
+const todaySection = list => (list.length ? ['Đến hạn hôm nay:', ...list.map(line)] : []);
 function weeklyReport(tasks, now) {
   const done = tasks.filter(t => t.done).length;
   const byOwner = overdueByOwner(tasks, now).map(([name, n]) => `- ${name}: ${n}`);
-  const soon = upcoming(tasks, now, 3).map(t => `- ${t.title} · ${t.owner ?? 'Chưa giao'} · ${dm(t.due)}`);
+  const soon = upcoming(tasks, now, 3).map(line);
   return [
     `Báo cáo tuần đến ${now.toLocaleDateString('vi-VN')}`,
     `Tổng số việc: ${tasks.length}`,
@@ -32,19 +34,21 @@ function weeklyReport(tasks, now) {
     ...byOwner,
     'Sắp đến hạn (thứ Bảy – thứ Hai):',
     ...soon,
+    ...todaySection(dueToday(tasks, now)),
   ].join('\n');
 }
-const line = t => `- ${t.title} · ${t.owner ?? 'Chưa giao'} · ${dm(t.due)}`;
-// Báo cáo riêng của một người: việc quá hạn và việc sắp đến hạn của người đó.
+// Báo cáo riêng của một người: việc quá hạn, sắp đến hạn và đến hạn hôm nay của người đó.
 function personalReport(tasks, now, name) {
   const g = groupByOwner(tasks, now)[name];
   if (!g) return `Không có ai tên ${name} trong nhóm`;
+  const today = dueToday(tasks, now).filter(t => t.owner === name);
   return [
     `Báo cáo tuần của ${name} đến ${now.toLocaleDateString('vi-VN')}`,
     `Quá hạn: ${g.late.length}`,
     ...g.late.map(line),
     'Sắp đến hạn (thứ Bảy – thứ Hai):',
     ...upcoming(tasks, now, 3).filter(t => t.owner === name).map(line),
+    ...todaySection(today),
   ].join('\n');
 }
 module.exports = { weeklyReport, personalReport, overdueByOwner, upcoming, groupByOwner };
